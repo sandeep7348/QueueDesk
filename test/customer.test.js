@@ -7,7 +7,7 @@ const vm = require('node:vm');
 const customerScript = fs.readFileSync(path.join(__dirname, '..', 'customer.js'), 'utf8');
 const NOW = new Date('2026-12-29T12:00:00Z').getTime();
 
-function mountCustomerView(initialState) {
+function mountCustomerView(initialState, options = {}) {
   const selectors = [
     '#customer-list', '#customer-empty', '#customer-serving',
     '#customer-ahead', '#customer-wait', '#customer-updated'
@@ -22,9 +22,10 @@ function mountCustomerView(initialState) {
   const context = {
     document: { querySelector: (selector) => elements[selector] },
     localStorage: { getItem: () => stored },
-    window: { addEventListener: (name, handler) => { listeners[name] = handler; } },
+    window: { location: { hash: options.token ? `#${options.token}` : '' }, addEventListener: (name, handler) => { listeners[name] = handler; } },
     Date: FixedDate,
     setInterval() {},
+    fetch: options.fetch,
     Math, Number, String, JSON
   };
   vm.runInNewContext(customerScript, context, { filename: 'customer.js' });
@@ -42,6 +43,29 @@ test('customer view explains when no front-desk queue is available', () => {
   assert.equal(view.elements['#customer-serving'].textContent, 'Queue not available');
   assert.match(view.elements['#customer-updated'].textContent, /Open the front desk/);
   assert.equal(view.elements['#customer-list'].innerHTML, '');
+});
+
+test('customer link reads the shared API with its bearer token and displays no personal data', async () => {
+  let requestOptions;
+  const view = mountCustomerView(null, {
+    token: 'test-public-token',
+    fetch: async (_url, options) => {
+      requestOptions = options;
+      return {
+        ok: true,
+        json: async () => ({ served: 0, people: [
+          { id: 'remote-1', status: 'waiting', duration: 7, name: 'Should never be sent' },
+          { id: 'remote-2', status: 'waiting', duration: 4 }
+        ] })
+      };
+    }
+  });
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(requestOptions.headers.Authorization, 'Bearer test-public-token');
+  assert.match(view.elements['#customer-list'].innerHTML, /Queue 01/);
+  assert.match(view.elements['#customer-list'].innerHTML, /Up next/);
+  assert.match(view.elements['#customer-list'].innerHTML, /~7 min/);
+  assert.doesNotMatch(view.elements['#customer-list'].innerHTML, /Should never be sent/);
 });
 
 test('customer view shows an empty shift clearly', () => {

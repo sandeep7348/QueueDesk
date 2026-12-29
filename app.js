@@ -1,4 +1,5 @@
 const STORAGE_KEY = 'queuedesk.v1';
+const REMOTE_KEY = 'queuedesk.remote.v1';
 const $ = (selector) => document.querySelector(selector);
 const form = $('#arrival-form');
 const queueList = $('#queue-list');
@@ -6,7 +7,10 @@ const emptyState = $('#empty-state');
 const serviceMinutesInput = $('#service-minutes');
 const serviceTypeSelect = $('#service-time-type');
 const dialog = $('#clear-dialog');
+const shareDialog = $('#share-dialog');
 let toastTimer;
+let remoteSaveChain = Promise.resolve();
+let remoteErrorShown = false;
 const DEFAULT_SERVICE_MINUTES = {
   'General visit': 12,
   Consultation: 20,
@@ -53,6 +57,17 @@ function clampMinutes(value) {
 
 function save() {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  const config = readRemoteConfig();
+  if (config) queueRemoteSave(config);
+}
+
+function readRemoteConfig() {
+  try {
+    const config = JSON.parse(localStorage.getItem(REMOTE_KEY));
+    return config && typeof config.queueId === 'string' && typeof config.adminToken === 'string' && typeof config.publicToken === 'string' ? config : null;
+  } catch {
+    return null;
+  }
 }
 
 function escapeHtml(value) {
@@ -72,17 +87,128 @@ function waitMinutesFor(person) {
   let remaining = 0;
   if (serving) {
     const elapsed = Math.floor((Date.now() - serving.startedAt) / 60000);
-    remaining = Math.max(0, serviceTimeFor(serving.type) - elapsed);
+    remaining = Math.max(0, serviceTimeFor(serving.type, serving) - elapsed);
   }
   if (person.status === 'serving') return 0;
   const waitingBefore = state.people
     .filter((entry) => entry.status === 'waiting' && entry.arrivedAt < person.arrivedAt)
-    .reduce((total, entry) => total + serviceTimeFor(entry.type), 0);
+    .reduce((total, entry) => total + serviceTimeFor(entry.type, entry), 0);
   return remaining + waitingBefore;
 }
 
-function serviceTimeFor(type) {
+function serviceTimeFor(type, person) {
+  if (Number.isInteger(person?.estimateMinutes)) return clampMinutes(person.estimateMinutes);
   return state.serviceMinutes[type] ?? DEFAULT_SERVICE_MINUTES['General visit'];
+}
+
+function serializeRemoteState() {
+  const ordered = [
+    ...state.people.filter((person) => person.status === 'serving'),
+    ...state.people.filter((person) => person.status === 'waiting').sort((a, b) => a.arrivedAt - b.arrivedAt),
+    ...state.people.filter((person) => person.status === 'paused').sort((a, b) => a.arrivedAt - b.arrivedAt)
+  ];
+  return {
+    served: state.served,
+    people: ordered.map((person) => ({
+      id: person.id,
+      status: person.status,
+      duration: serviceTimeFor(person.type, person),
+      startedAt: person.status === 'serving' ? person.startedAt : null
+    }))
+  };
+}
+
+function hydrateRemoteState(remoteState) {
+  const previousPeople = new Map(state.people.map((person) => [person.id, person]));
+  state = {
+    ...state,
+    served: remoteState.served,
+    people: remoteState.people.map((person, index) => {
+      const previous = previousPeople.get(person.id);
+      return {
+        ...previous,
+        id: person.id,
+        name: previous?.name || '',
+        type: previous?.type || 'General visit',
+        status: person.status,
+        arrivedAt: Date.now() + index,
+        startedAt: person.status === 'serving' ? person.startedAt : undefined,
+        estimateMinutes: person.duration
+      };
+    })
+  };
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  render();
+}
+
+function queueRemoteSave(config) {
+  const snapshot = serializeRemoteState();
+  remoteSaveChain = remoteSaveChain.then(async () => {
+    const response = await fetch(`/api/queues/${encodeURIComponent(config.queueId)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.adminToken}` },
+      body: JSON.stringify({ state: snapshot })
+    });
+    if (!response.ok) throw new Error(`Server returned ${response.status}`);
+    remoteErrorShown = false;
+  }).catch(() => {
+    if (!remoteErrorShown) notify('Online sync failed. Check the connection before relying on the shared queue.');
+    remoteErrorShown = true;
+  });
+}
+
+async function restoreRemoteState() {
+  const config = readRemoteConfig();
+  if (!config) return;
+  try {
+    const response = await fetch(`/api/queues/${encodeURIComponent(config.queueId)}`, {
+      headers: { Authorization: `Bearer ${config.adminToken}` }, cache: 'no-store'
+    });
+    if (!response.ok) throw new Error(`Server returned ${response.status}`);
+    hydrateRemoteState(await response.json());
+    remoteErrorShown = false;
+  } catch {
+    notify('Could not connect to the shared queue. Local changes are still saved on this device.');
+  }
+}
+
+function shareUrl(config) {
+  return `${window.location.origin}${window.location.pathname.replace(/[^/]*$/, '')}customer.html#${config.publicToken}`;
+}
+
+async function openShareDialog() {
+  let config = readRemoteConfig();
+  if (!config) {
+    $('#share-button').disabled = true;
+    try {
+      const response = await fetch('/api/queues', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ state: serializeRemoteState() })
+      });
+      if (!response.ok) throw new Error(`Server returned ${response.status}`);
+      const created = await response.json();
+      config = { queueId: created.queueId, adminToken: created.adminToken, publicToken: created.publicToken };
+      localStorage.setItem(REMOTE_KEY, JSON.stringify(config));
+      remoteErrorShown = false;
+    } catch {
+      notify('Live sharing needs the QueueDesk server. This page is not connected to a shared backend.');
+      $('#share-button').disabled = false;
+      return;
+    }
+    $('#share-button').disabled = false;
+  }
+  $('#share-url').value = shareUrl(config);
+  if (typeof shareDialog.showModal === 'function') shareDialog.showModal();
+  else window.prompt('Copy this customer queue link:', $('#share-url').value);
+}
+
+async function revealSharingWhenServerIsAvailable() {
+  try {
+    const response = await fetch('/api/health', { cache: 'no-store' });
+    if (response.ok) $('#share-button').hidden = false;
+  } catch {
+    // Static-only mode remains available when no API server is present.
+  }
 }
 
 function render() {
@@ -172,6 +298,17 @@ form.addEventListener('submit', (event) => {
 });
 $('#empty-add-button').addEventListener('click', () => $('#person-name').focus());
 $('#demo-button').addEventListener('click', runDemo);
+$('#share-button').addEventListener('click', openShareDialog);
+$('#close-share').addEventListener('click', () => shareDialog.close());
+$('#copy-share').addEventListener('click', async () => {
+  try {
+    await navigator.clipboard.writeText($('#share-url').value);
+    notify('Customer link copied');
+  } catch {
+    $('#share-url').select();
+    notify('Select and copy the customer link');
+  }
+});
 $('#reset-demo-button').addEventListener('click', () => { clearShift(); });
 $('#clear-button').addEventListener('click', () => {
   if (typeof dialog.showModal === 'function') dialog.showModal();
@@ -215,4 +352,6 @@ queueList.addEventListener('click', (event) => {
 });
 
 render();
+restoreRemoteState();
+revealSharingWhenServerIsAvailable();
 setInterval(render, 30000);

@@ -8,8 +8,8 @@ const customerDefaults = {
 };
 const customer$ = (selector) => document.querySelector(selector);
 
-function customerDuration(state, type) {
-  const duration = Number(state.serviceMinutes?.[type] ?? customerDefaults[type] ?? 12);
+function customerDuration(state, type, person) {
+  const duration = Number(person?.duration ?? person?.estimateMinutes ?? state.serviceMinutes?.[type] ?? customerDefaults[type] ?? 12);
   return Number.isFinite(duration) ? Math.min(180, Math.max(1, Math.round(duration))) : 12;
 }
 
@@ -31,26 +31,15 @@ function readCustomerState() {
   }
 }
 
-function renderCustomerQueue() {
-  const state = readCustomerState();
+function renderCustomerState(state) {
   const list = customer$('#customer-list');
   const empty = customer$('#customer-empty');
-  if (!state) {
-    customer$('#customer-serving').textContent = 'Queue not available';
-    customer$('#customer-ahead').textContent = '—';
-    customer$('#customer-wait').textContent = '—';
-    customer$('#customer-updated').textContent = 'Open the front desk on this browser first';
-    list.replaceChildren();
-    empty.hidden = true;
-    return;
-  }
-
   const active = state.people.filter((person) => person && ['waiting', 'serving'].includes(person.status));
   const serving = active.find((person) => person.status === 'serving');
   const waiting = active.filter((person) => person.status === 'waiting').sort((a, b) => a.arrivedAt - b.arrivedAt);
   const startedAt = Number(serving?.startedAt) || Date.now();
   const servingRemaining = serving
-    ? Math.max(0, customerDuration(state, serving.type) - Math.floor((Date.now() - startedAt) / 60000))
+    ? Math.max(0, customerDuration(state, serving.type, serving) - Math.floor((Date.now() - startedAt) / 60000))
     : 0;
   const people = [
     ...(serving ? [{ person: serving, status: 'serving' }] : []),
@@ -67,7 +56,7 @@ function renderCustomerQueue() {
   list.hidden = people.length === 0;
   list.innerHTML = people.map(({ person, status, index }) => {
     const waitingAheadMinutes = status === 'waiting'
-      ? waiting.slice(0, index).reduce((sum, entry) => sum + customerDuration(state, entry.type), 0)
+      ? waiting.slice(0, index).reduce((sum, entry) => sum + customerDuration(state, entry.type, entry), 0)
       : 0;
     const estimate = status === 'serving' ? 'Serving now' : customerFormatWait(servingRemaining + waitingAheadMinutes);
     const position = index + (serving ? 2 : 1);
@@ -79,8 +68,41 @@ function renderCustomerQueue() {
   }).join('');
 }
 
+function renderUnavailable(message) {
+  customer$('#customer-serving').textContent = 'Queue not available';
+  customer$('#customer-ahead').textContent = '—';
+  customer$('#customer-wait').textContent = '—';
+  customer$('#customer-updated').textContent = message;
+  customer$('#customer-list').replaceChildren();
+  customer$('#customer-empty').hidden = true;
+}
+
+const shareToken = window.location.hash.slice(1);
+let remoteReadPending = false;
+async function renderCustomerQueue() {
+  if (!shareToken) {
+    const state = readCustomerState();
+    if (state) renderCustomerState(state);
+    else renderUnavailable('Open the front desk on this browser first');
+    return;
+  }
+  if (remoteReadPending) return;
+  remoteReadPending = true;
+  try {
+    const response = await fetch('/api/public', {
+      headers: { Authorization: `Bearer ${shareToken}` }, cache: 'no-store'
+    });
+    if (!response.ok) throw new Error(response.status === 404 ? 'This shared queue link expired or is invalid.' : 'Waiting for the shared queue server…');
+    renderCustomerState(await response.json());
+  } catch (error) {
+    renderUnavailable(error.message || 'Waiting for the shared queue server…');
+  } finally {
+    remoteReadPending = false;
+  }
+}
+
 window.addEventListener('storage', (event) => {
-  if (event.key === CUSTOMER_STORAGE_KEY || event.key === null) renderCustomerQueue();
+  if (!shareToken && (event.key === CUSTOMER_STORAGE_KEY || event.key === null)) renderCustomerQueue();
 });
 renderCustomerQueue();
-setInterval(renderCustomerQueue, 15000);
+setInterval(renderCustomerQueue, shareToken ? 2000 : 15000);

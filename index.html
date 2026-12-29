@@ -27,8 +27,11 @@
             <h1>A little more <em>order.</em></h1>
             <p class="subhead">See who’s next and give everyone a clearer idea of the wait.</p>
           </div>
-          <button class="button button-quiet" id="demo-button" type="button">Load a demo queue <span aria-hidden="true">↗</span></button>
-          <a class="button button-outline customer-link" href="customer.html" target="_blank" rel="noopener">Open customer view <span aria-hidden="true">↗</span></a>
+          <div class="welcome-actions">
+            <button class="button button-quiet" id="demo-button" type="button">Load a demo queue <span aria-hidden="true">↗</span></button>
+            <a class="button button-outline customer-link" href="customer.html" target="_blank" rel="noopener">Open customer view <span aria-hidden="true">↗</span></a>
+            <button class="button button-outline" id="share-button" type="button" hidden>Enable live sharing</button>
+          </div>
         </section>
 
         <section class="stats-grid" aria-label="Today's queue summary">
@@ -73,7 +76,7 @@
                 </select>
                 <button class="button button-accent button-full" type="submit">Add to queue <span aria-hidden="true">↗</span></button>
               </form>
-              <div class="small-note"><span aria-hidden="true">✳</span> No account needed. Queue data stays in this browser.</div>
+              <div class="small-note"><span aria-hidden="true">✳</span> In shared mode, anonymous queue status and wait durations are synced. Names stay on this device.</div>
             </section>
             <section class="tip-card">
               <div class="tip-icon" aria-hidden="true">✳</div>
@@ -89,6 +92,14 @@
       <div class="dialog-mark">↺</div><h2 id="clear-title">Clear today’s queue?</h2>
       <p>This removes everyone waiting and resets today’s served count on this device.</p>
       <div class="dialog-actions"><button class="button button-quiet" id="cancel-clear" type="button">Keep queue</button><button class="button button-danger" id="confirm-clear" type="button">Clear shift</button></div>
+    </dialog>
+    <dialog id="share-dialog" aria-labelledby="share-title">
+      <div class="dialog-mark">↗</div><h2 id="share-title">Customer link is ready</h2>
+      <p>Anyone with this link can view anonymous queue positions and estimates for up to 24 hours after the last desk update. Names and visit types are not sent to the server. Keep the desk open to make updates.</p>
+      <label class="share-label" for="share-url">Share this customer link</label>
+      <input id="share-url" class="share-url" type="url" readonly aria-describedby="share-security-note">
+      <p class="share-security-note" id="share-security-note">This is a private bearer link. Only send it to people who should see the queue.</p>
+      <div class="dialog-actions"><button class="button button-quiet" id="close-share" type="button">Close</button><button class="button button-dark" id="copy-share" type="button">Copy link</button></div>
     </dialog>
     <script src="app.js"></script>
   </body>
