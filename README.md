@@ -12,12 +12,13 @@ No install or account is required. Open `index.html` in a modern browser. The ap
 - Set a typical service time (1–180 minutes) for each visit type; estimates add the durations of people ahead in line.
 - Start a visit, mark it done, or remove a person from the line.
 - Pause a waiting or active visit and resume it at the end of the line.
+- Open an anonymous customer queue view in another tab. It refreshes as this browser's queue changes.
 - Load a clearly labeled sample queue to explore the controls.
 - Reset the shift. The queue automatically starts fresh on a new calendar day.
 
 ## Privacy and limits
 
-Queue entries remain in local storage in the browser where they were entered. There is no login, sync, shared front desk, backup, or access control. Use initials or a queue number instead of sensitive details, and do not use this first version as a record system. Waits are estimates based on one configurable average and do not account for appointments, different service lengths, breaks, or staff capacity.
+Queue entries remain in local storage in the browser where they were entered. The customer view reads that same browser storage and updates across tabs; it cannot show the desk's queue on a customer's separate phone or another device. Cross-device live sharing needs a hosted shared data service and access controls. Use initials or a queue number instead of sensitive details, and do not use this first version as a record system. Waits are estimates based on one configurable average and do not account for appointments, different service lengths, breaks, or staff capacity.
 
 ## Project stages
 
