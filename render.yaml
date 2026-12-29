@@ -15,3 +15,5 @@ services:
         value: production
       - key: QUEUEDESK_DATA_FILE
         value: /var/data/queues.json
+      - key: QUEUEDESK_SETUP_SECRET
+        sync: false

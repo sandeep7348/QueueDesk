@@ -1,5 +1,6 @@
 const STORAGE_KEY = 'queuedesk.v1';
 const REMOTE_KEY = 'queuedesk.remote.v1';
+const METRICS_KEY = 'queuedesk.service-metrics.v1';
 const $ = (selector) => document.querySelector(selector);
 const form = $('#arrival-form');
 const queueList = $('#queue-list');
@@ -11,6 +12,7 @@ const shareDialog = $('#share-dialog');
 let toastTimer;
 let remoteSaveChain = Promise.resolve();
 let remoteErrorShown = false;
+let currentStaff = null;
 const DEFAULT_SERVICE_MINUTES = {
   'General visit': 12,
   Consultation: 20,
@@ -41,7 +43,7 @@ function loadState() {
       date: todayKey(),
       serviceMinutes,
       served: Math.max(0, Number(saved.served) || 0),
-      people: saved.people.filter((person) => person && typeof person.id === 'string' && ['waiting', 'serving', 'paused'].includes(person.status))
+      people: saved.people.filter((person) => person && typeof person.id === 'string' && ['waiting', 'serving', 'paused'].includes(person.status)).map((person) => ({ ...person, elapsedMsBeforePause: Math.max(0, Number(person.elapsedMsBeforePause) || 0) }))
     };
   } catch {
     return freshState();
@@ -64,7 +66,7 @@ function save() {
 function readRemoteConfig() {
   try {
     const config = JSON.parse(localStorage.getItem(REMOTE_KEY));
-    return config && typeof config.queueId === 'string' && typeof config.adminToken === 'string' && typeof config.publicToken === 'string' ? config : null;
+    return config && typeof config.queueId === 'string' && typeof config.publicToken === 'string' ? config : null;
   } catch {
     return null;
   }
@@ -86,7 +88,7 @@ function waitMinutesFor(person) {
   const serving = state.people.find((entry) => entry.status === 'serving');
   let remaining = 0;
   if (serving) {
-    const elapsed = Math.floor((Date.now() - serving.startedAt) / 60000);
+    const elapsed = Math.floor(((serving.elapsedMsBeforePause || 0) + Date.now() - serving.startedAt) / 60000);
     remaining = Math.max(0, serviceTimeFor(serving.type, serving) - elapsed);
   }
   if (person.status === 'serving') return 0;
@@ -113,7 +115,8 @@ function serializeRemoteState() {
       id: person.id,
       status: person.status,
       duration: serviceTimeFor(person.type, person),
-      startedAt: person.status === 'serving' ? person.startedAt : null
+      startedAt: person.status === 'serving' ? person.startedAt : null,
+      elapsedMs: person.elapsedMsBeforePause || 0
     }))
   };
 }
@@ -123,6 +126,7 @@ function hydrateRemoteState(remoteState) {
   state = {
     ...state,
     served: remoteState.served,
+    feedback: remoteState.feedback || { close: 0, off: 0 },
     people: remoteState.people.map((person, index) => {
       const previous = previousPeople.get(person.id);
       return {
@@ -130,9 +134,11 @@ function hydrateRemoteState(remoteState) {
         id: person.id,
         name: previous?.name || '',
         type: previous?.type || 'General visit',
+        metricTypeKnown: Boolean(previous),
         status: person.status,
         arrivedAt: Date.now() + index,
         startedAt: person.status === 'serving' ? person.startedAt : undefined,
+        elapsedMsBeforePause: person.elapsedMs || 0,
         estimateMinutes: person.duration
       };
     })
@@ -146,7 +152,7 @@ function queueRemoteSave(config) {
   remoteSaveChain = remoteSaveChain.then(async () => {
     const response = await fetch(`/api/queues/${encodeURIComponent(config.queueId)}`, {
       method: 'PUT',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${config.adminToken}` },
+      headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
       body: JSON.stringify({ state: snapshot })
     });
     if (!response.ok) throw new Error(`Server returned ${response.status}`);
@@ -158,14 +164,29 @@ function queueRemoteSave(config) {
 }
 
 async function restoreRemoteState() {
-  const config = readRemoteConfig();
-  if (!config) return;
   try {
-    const response = await fetch(`/api/queues/${encodeURIComponent(config.queueId)}`, {
-      headers: { Authorization: `Bearer ${config.adminToken}` }, cache: 'no-store'
-    });
+    const sessionResponse = await fetch('/api/auth/session', { credentials: 'same-origin', cache: 'no-store' });
+    if (!sessionResponse.ok) return;
+    currentStaff = (await sessionResponse.json()).user;
+    $('#staff-link').textContent = `Staff: ${currentStaff.email}`;
+    $('#privacy-state').textContent = 'Shared queue connected';
+    $('#share-button').textContent = 'Enable live sharing';
+    const response = await fetch('/api/queues', { credentials: 'same-origin', cache: 'no-store' });
     if (!response.ok) throw new Error(`Server returned ${response.status}`);
-    hydrateRemoteState(await response.json());
+    const result = await response.json();
+    let config = readRemoteConfig();
+    const existing = config && result.queues.find((queue) => queue.queueId === config.queueId);
+    if (!existing && result.queues[0]) {
+      config = { queueId: result.queues[0].queueId, publicToken: config?.publicToken || '' };
+      localStorage.setItem(REMOTE_KEY, JSON.stringify(config));
+    }
+    if (!config && result.queues[0]) config = { queueId: result.queues[0].queueId, publicToken: '' };
+    if (config) {
+      const queue = result.queues.find((entry) => entry.queueId === config.queueId);
+      if (queue) hydrateRemoteState(queue.state);
+      else localStorage.removeItem(REMOTE_KEY);
+      if (!existing && queue) localStorage.setItem(REMOTE_KEY, JSON.stringify(config));
+    }
     remoteErrorShown = false;
   } catch {
     notify('Could not connect to the shared queue. Local changes are still saved on this device.');
@@ -179,15 +200,20 @@ function shareUrl(config) {
 async function openShareDialog() {
   let config = readRemoteConfig();
   if (!config) {
+    if (!currentStaff) {
+      notify('Sign in as staff before enabling live sharing.');
+      window.location.href = 'staff.html';
+      return;
+    }
     $('#share-button').disabled = true;
     try {
       const response = await fetch('/api/queues', {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        method: 'POST', headers: { 'Content-Type': 'application/json' }, credentials: 'same-origin',
         body: JSON.stringify({ state: serializeRemoteState() })
       });
       if (!response.ok) throw new Error(`Server returned ${response.status}`);
       const created = await response.json();
-      config = { queueId: created.queueId, adminToken: created.adminToken, publicToken: created.publicToken };
+      config = { queueId: created.queueId, publicToken: created.publicToken };
       localStorage.setItem(REMOTE_KEY, JSON.stringify(config));
       remoteErrorShown = false;
     } catch {
@@ -197,9 +223,44 @@ async function openShareDialog() {
     }
     $('#share-button').disabled = false;
   }
+  if (!config.publicToken && currentStaff?.role === 'owner') {
+    const rotated = await fetch(`/api/queues/${encodeURIComponent(config.queueId)}/rotate-link`, { method: 'POST', credentials: 'same-origin' });
+    if (!rotated.ok) return notify('Owner access is required to create the customer link.');
+    config.publicToken = (await rotated.json()).publicToken;
+    localStorage.setItem(REMOTE_KEY, JSON.stringify(config));
+  }
+  if (!config.publicToken) return notify('Ask the owner to create or replace the customer link.');
   $('#share-url').value = shareUrl(config);
+  $('#replace-share').hidden = currentStaff?.role !== 'owner';
   if (typeof shareDialog.showModal === 'function') shareDialog.showModal();
   else window.prompt('Copy this customer queue link:', $('#share-url').value);
+}
+
+async function replaceCustomerLink() {
+  const config = readRemoteConfig();
+  if (!config || currentStaff?.role !== 'owner') return;
+  if (!window.confirm('Replace the customer link? Anyone using the old link will lose access.')) return;
+  const response = await fetch(`/api/queues/${encodeURIComponent(config.queueId)}/rotate-link`, { method: 'POST', credentials: 'same-origin' });
+  if (!response.ok) return notify('Could not replace the customer link.');
+  config.publicToken = (await response.json()).publicToken;
+  localStorage.setItem(REMOTE_KEY, JSON.stringify(config));
+  $('#share-url').value = shareUrl(config);
+  notify('Old customer link revoked; new link ready.');
+}
+
+function recordCompletedDuration(person) {
+  if (person.demo || person.metricTypeKnown === false) return;
+  const activeMs = person.status === 'serving' && person.startedAt ? Date.now() - person.startedAt : 0;
+  const completedMinutes = clampMinutes(Math.round(((person.elapsedMsBeforePause || 0) + activeMs) / 60000));
+  let metrics = {};
+  try { metrics = JSON.parse(localStorage.getItem(METRICS_KEY)) || {}; } catch { metrics = {}; }
+  const samples = Array.isArray(metrics[person.type]) ? metrics[person.type] : [];
+  samples.push(completedMinutes);
+  metrics[person.type] = samples.slice(-30);
+  localStorage.setItem(METRICS_KEY, JSON.stringify(metrics));
+  if (metrics[person.type].length >= 3) {
+    state.serviceMinutes[person.type] = clampMinutes(Math.round(metrics[person.type].reduce((sum, value) => sum + value, 0) / metrics[person.type].length));
+  }
 }
 
 async function revealSharingWhenServerIsAvailable() {
@@ -227,11 +288,14 @@ function render() {
   $('#heading-count').textContent = activePeople.length;
   const selectedServiceType = serviceTypeSelect.value || 'General visit';
   serviceMinutesInput.value = serviceTimeFor(selectedServiceType);
+  let samples = [];
+  try { samples = JSON.parse(localStorage.getItem(METRICS_KEY))?.[selectedServiceType] || []; } catch { samples = []; }
+  $('#service-time-foot').textContent = samples.length >= 3 ? `updated from ${samples.length} completed visits on this device (last 30)` : `${samples.length}/3 completed visits on this device before adjustment`;
   emptyState.hidden = state.people.length > 0;
   const activeRows = activePeople.map((person, index) => {
     const isServing = person.status === 'serving';
     const label = person.name ? escapeHtml(person.name) : 'Guest';
-    const elapsed = isServing ? Math.max(0, Math.floor((Date.now() - person.startedAt) / 60000)) : null;
+    const elapsed = isServing ? Math.max(0, Math.floor(((person.elapsedMsBeforePause || 0) + Date.now() - person.startedAt) / 60000)) : null;
     const timeLabel = isServing ? `Serving · ${elapsed} min` : `Wait ${formatWait(waitMinutesFor(person))}`;
     const action = `<button class="mini-button primary" data-action="${isServing ? 'done' : 'start'}" data-id="${person.id}" ${!isServing && serving ? 'disabled title="Finish the current visit first"' : ''}>${isServing ? 'Done ✓' : 'Start'}</button><button class="mini-button pause" data-action="pause" data-id="${person.id}">Pause</button>`;
     return `<article class="queue-row ${isServing ? 'is-serving' : ''}">
@@ -273,10 +337,10 @@ function runDemo() {
   state = {
     date: todayKey(), serviceMinutes: { ...DEFAULT_SERVICE_MINUTES }, served: 3,
     people: [
-      { id: crypto.randomUUID(), name: 'Ari', type: 'Consultation', status: 'serving', arrivedAt: now - 2800000, startedAt: now - 7 * 60000 },
-      { id: crypto.randomUUID(), name: 'Mina', type: 'Follow-up', status: 'waiting', arrivedAt: now - 16 * 60000 },
-      { id: crypto.randomUUID(), name: 'J.', type: 'Pickup', status: 'waiting', arrivedAt: now - 8 * 60000 },
-      { id: crypto.randomUUID(), name: 'Dev', type: 'General visit', status: 'waiting', arrivedAt: now - 3 * 60000 }
+      { id: crypto.randomUUID(), name: 'Ari', type: 'Consultation', status: 'serving', arrivedAt: now - 2800000, startedAt: now - 7 * 60000, demo: true },
+      { id: crypto.randomUUID(), name: 'Mina', type: 'Follow-up', status: 'waiting', arrivedAt: now - 16 * 60000, demo: true },
+      { id: crypto.randomUUID(), name: 'J.', type: 'Pickup', status: 'waiting', arrivedAt: now - 8 * 60000, demo: true },
+      { id: crypto.randomUUID(), name: 'Dev', type: 'General visit', status: 'waiting', arrivedAt: now - 3 * 60000, demo: true }
     ]
   };
   save(); render(); notify('Sample queue loaded. Edit or clear it anytime.');
@@ -309,6 +373,7 @@ $('#copy-share').addEventListener('click', async () => {
     notify('Select and copy the customer link');
   }
 });
+$('#replace-share').addEventListener('click', replaceCustomerLink);
 $('#reset-demo-button').addEventListener('click', () => { clearShift(); });
 $('#clear-button').addEventListener('click', () => {
   if (typeof dialog.showModal === 'function') dialog.showModal();
@@ -333,6 +398,7 @@ queueList.addEventListener('click', (event) => {
     person.startedAt = Date.now();
     notify(`${person.name || 'Guest'} is now being served`);
   } else if (button.dataset.action === 'pause') {
+    if (person.status === 'serving' && person.startedAt) person.elapsedMsBeforePause = (person.elapsedMsBeforePause || 0) + Date.now() - person.startedAt;
     person.status = 'paused';
     delete person.startedAt;
     notify(`${person.name || 'Guest'} moved to on hold`);
@@ -341,6 +407,7 @@ queueList.addEventListener('click', (event) => {
     person.arrivedAt = Date.now();
     notify(`${person.name || 'Guest'} rejoined at the end of the line`);
   } else if (button.dataset.action === 'done') {
+    recordCompletedDuration(person);
     state.people = state.people.filter((entry) => entry.id !== person.id);
     state.served += 1;
     notify(`${person.name || 'Guest'} marked as served`);

@@ -77,6 +77,17 @@ test('customer view shows an empty shift clearly', () => {
   assert.equal(view.elements['#customer-list'].hidden, true);
 });
 
+test('customer wait estimate includes completed active time before a pause', () => {
+  const view = mountCustomerView({ people: [
+    { id: 'serving-paused-once', status: 'serving', duration: 20, startedAt: NOW - 2 * 60000, elapsedMs: 10 * 60000 },
+    { id: 'waiting-after', status: 'waiting', duration: 6 },
+    { id: 'waiting-third', status: 'waiting', duration: 6 }
+  ] });
+  assert.equal(view.elements['#customer-wait'].textContent, '~8 min');
+  assert.match(view.elements['#customer-list'].innerHTML, /~8 min/);
+  assert.match(view.elements['#customer-list'].innerHTML, /~14 min/);
+});
+
 test('customer view orders anonymous tickets and includes active service in estimates', () => {
   const view = mountCustomerView({
     serviceMinutes: { Consultation: 20, 'Follow-up': 10, Pickup: 4 },

@@ -15,7 +15,7 @@
           <span>queue<span class="brand-light">desk</span></span>
         </a>
         <div class="topbar-right">
-          <span class="privacy-note"><span class="lock-icon" aria-hidden="true">●</span> Saved on this device</span>
+          <span class="privacy-note"><span class="lock-icon" aria-hidden="true">●</span> <span id="privacy-state">Saved on this device</span></span>
           <span class="today" id="today-label"></span>
         </div>
       </header>
@@ -28,6 +28,7 @@
             <p class="subhead">See who’s next and give everyone a clearer idea of the wait.</p>
           </div>
           <div class="welcome-actions">
+            <a class="button button-outline" id="staff-link" href="staff.html">Staff sign-in</a>
             <button class="button button-quiet" id="demo-button" type="button">Load a demo queue <span aria-hidden="true">↗</span></button>
             <a class="button button-outline customer-link" href="customer.html" target="_blank" rel="noopener">Open customer view <span aria-hidden="true">↗</span></a>
             <button class="button button-outline" id="share-button" type="button" hidden>Enable live sharing</button>
@@ -38,7 +39,7 @@
           <article class="stat-card stat-waiting"><div class="stat-label">IN THE QUEUE <span>↗</span></div><div class="stat-value" id="waiting-count">0</div><div class="stat-foot">people waiting</div><div class="stat-decoration" aria-hidden="true">↗</div></article>
           <article class="stat-card"><div class="stat-label">NOW SERVING <span>◉</span></div><div class="stat-value" id="serving-count">0</div><div class="stat-foot" id="serving-foot">ready when you are</div></article>
           <article class="stat-card"><div class="stat-label">SERVED TODAY <span>✓</span></div><div class="stat-value" id="served-count">0</div><div class="stat-foot">people helped today</div></article>
-          <article class="stat-card stat-average"><div class="stat-label">SERVICE TIME BY TYPE <span>◷</span></div><div class="stat-average-control"><label class="sr-only" for="service-time-type">Visit type to configure</label><select id="service-time-type" aria-label="Visit type to configure"><option>General visit</option><option>Consultation</option><option>Follow-up</option><option>Pickup</option><option>Other</option></select><input id="service-minutes" type="number" min="1" max="180" value="12" aria-label="Typical minutes for selected visit type"><span>min</span></div><div class="stat-foot">typical time for this visit type</div></article>
+          <article class="stat-card stat-average"><div class="stat-label">SERVICE TIME BY TYPE <span>◷</span></div><div class="stat-average-control"><label class="sr-only" for="service-time-type">Visit type to configure</label><select id="service-time-type" aria-label="Visit type to configure"><option>General visit</option><option>Consultation</option><option>Follow-up</option><option>Pickup</option><option>Other</option></select><input id="service-minutes" type="number" min="1" max="180" value="12" aria-label="Estimated minutes for selected visit type"><span>min</span></div><div class="stat-foot" id="service-time-foot">manual estimate; completed visits will refine it</div></article>
         </section>
 
         <div class="content-grid">
@@ -95,11 +96,11 @@
     </dialog>
     <dialog id="share-dialog" aria-labelledby="share-title">
       <div class="dialog-mark">↗</div><h2 id="share-title">Customer link is ready</h2>
-      <p>Anyone with this link can view anonymous queue positions and estimates for up to 24 hours after the last desk update. Names and visit types are not sent to the server. Keep the desk open to make updates.</p>
+      <p>Anyone with this link can view anonymous queue positions and estimates for up to 24 hours after the last desk update. Names and visit types are not sent to the server. Keep the desk open to make updates. An owner can replace the link if it is shared too widely.</p>
       <label class="share-label" for="share-url">Share this customer link</label>
       <input id="share-url" class="share-url" type="url" readonly aria-describedby="share-security-note">
       <p class="share-security-note" id="share-security-note">This is a private bearer link. Only send it to people who should see the queue.</p>
-      <div class="dialog-actions"><button class="button button-quiet" id="close-share" type="button">Close</button><button class="button button-dark" id="copy-share" type="button">Copy link</button></div>
+      <div class="dialog-actions"><button class="button button-quiet" id="close-share" type="button">Close</button><button class="button button-outline" id="replace-share" type="button" hidden>Replace customer link</button><button class="button button-dark" id="copy-share" type="button">Copy link</button></div>
     </dialog>
     <script src="app.js"></script>
   </body>

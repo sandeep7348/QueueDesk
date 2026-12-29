@@ -39,7 +39,7 @@ function renderCustomerState(state) {
   const waiting = active.filter((person) => person.status === 'waiting').sort((a, b) => a.arrivedAt - b.arrivedAt);
   const startedAt = Number(serving?.startedAt) || Date.now();
   const servingRemaining = serving
-    ? Math.max(0, customerDuration(state, serving.type, serving) - Math.floor((Date.now() - startedAt) / 60000))
+    ? Math.max(0, customerDuration(state, serving.type, serving) - Math.floor(((Number(serving.elapsedMs) || 0) + Date.now() - startedAt) / 60000))
     : 0;
   const people = [
     ...(serving ? [{ person: serving, status: 'serving' }] : []),
@@ -78,6 +78,19 @@ function renderUnavailable(message) {
 }
 
 const shareToken = window.location.hash.slice(1);
+const feedbackPanel = customer$('#estimate-feedback');
+if (shareToken && feedbackPanel) feedbackPanel.hidden = false;
+if (feedbackPanel) feedbackPanel.addEventListener('click', async (event) => {
+  const button = event.target.closest('button[data-rating]');
+  if (!button || button.disabled || !shareToken) return;
+  button.disabled = true;
+  try {
+    const response = await fetch('/api/public/feedback', { method: 'POST', headers: { Authorization: `Bearer ${shareToken}`, 'Content-Type': 'application/json' }, credentials: 'same-origin', body: JSON.stringify({ rating: button.dataset.rating }) });
+    if (!response.ok) throw new Error(response.status === 404 ? 'This queue link has expired.' : 'Could not send feedback. Try again later.');
+    customer$('#feedback-status').textContent = 'Thanks. Your anonymous rating was recorded.';
+    feedbackPanel.querySelectorAll('button').forEach((entry) => { entry.disabled = true; });
+  } catch (error) { button.disabled = false; customer$('#feedback-status').textContent = error.message; }
+});
 let remoteReadPending = false;
 async function renderCustomerQueue() {
   if (!shareToken) {

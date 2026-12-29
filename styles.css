@@ -9,3 +9,18 @@
 .welcome-actions{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex-wrap:wrap}.share-label{display:block;margin:0 0 7px;color:#46534a;font-size:11px;font-weight:600}.share-url{width:100%;height:40px;margin-bottom:10px;border:1px solid #e3e8e1;border-radius:7px;background:#fbfcfa;padding:0 10px;color:#344239;font:11px 'Segoe UI',Arial,sans-serif}.share-security-note{font-size:10px;line-height:1.5;margin:-2px 0 18px;color:#8b958e}
 @media(max-width:900px){.welcome-row{align-items:flex-start;flex-direction:column;gap:15px}.welcome-actions{justify-content:flex-start}}
 @media(max-width:650px){.welcome-actions{width:100%;justify-content:flex-start}.welcome-actions .button{font-size:10px;padding:10px 11px}}
+/* Team access and anonymous estimate feedback */
+.staff-shell { width: min(860px, calc(100% - 36px)); margin: 0 auto; padding: 28px 0 64px; }
+.staff-card, .feedback-card, .staff-feedback { margin: 24px 0; padding: 28px; border: 1px solid var(--line, #dfe3db); border-radius: 18px; background: #fff; }
+.staff-form { display: grid; gap: 12px; margin: 0 0 28px; max-width: 520px; }
+.staff-form h2, .staff-card h2, .feedback-card h2 { margin: 4px 0; }
+.staff-form input, .staff-inline input { min-height: 44px; padding: 10px 12px; border: 1px solid #cbd1c8; border-radius: 9px; font: inherit; }
+.staff-heading, .staff-inline, .staff-access-row, .feedback-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.staff-inline { justify-content: flex-start; margin: 12px 0 24px; }
+.staff-inline input { flex: 1; }
+.staff-list { display: grid; gap: 8px; margin: 12px 0 26px; }
+.staff-access-row { padding: 12px 0; border-bottom: 1px solid #e8ebe5; }
+.staff-message { min-height: 1.5em; color: #526057; overflow-wrap: anywhere; }
+.feedback-card { margin-top: 24px; }
+.feedback-actions { justify-content: flex-start; margin-top: 16px; }
+@media (max-width: 600px) { .staff-card, .feedback-card, .staff-feedback { padding: 20px; } .staff-heading, .staff-access-row { align-items: flex-start; flex-direction: column; } .staff-inline { align-items: stretch; flex-direction: column; } }

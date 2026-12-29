@@ -8,20 +8,20 @@ Project: QueueDesk — anonymous queue tracking for small front desks
 | --- | --- |
 | Understand | **Not complete.** No staff or customer interviews have been conducted. Use the prompts in [field-test.md](field-test.md) and add dated, consented notes before claiming user validation. |
 | Plan | **Initial plan recorded.** Walk-in queue order, estimated waits, and an optional read-only customer view are in scope. Names and health information are excluded from shared storage. See the README for limits. |
-| Design | **Implemented.** Separate admin and visitor bearer credentials, same-origin API, anonymous queue state, 24-hour idle expiry, visible estimate caveat, and responsive customer view. |
-| Build | **Implemented.** Dependency-free Node server, static UI, JSON persistence, Render Blueprint, and public customer view are in the current repository worktree. |
-| Test | **Automated checks passed.** `node --test` passed 7 tests. `test/server.test.js` uses two independent HTTP clients against one server and verifies that the visitor credential cannot write and that names and visit labels are not stored. `test/customer.test.js` verifies the customer page sends its bearer token and renders anonymous positions. This is not a physical two-device test. |
-| Review | **Initial review complete.** Remaining risks include bearer-link forwarding, admin token storage in browser local storage, no real user feedback, no audit log or account recovery, and no database backup workflow. Do not use sensitive records. |
+| Design | **Implemented.** Staff owner/staff roles, expiring invitations, cookie sessions, anonymous public links with owner rotation, structured feedback, anonymous shared state, and visible estimate caveats. |
+| Build | **Implemented in the worktree.** Dependency-free Node server, staff access page, feedback controls, local duration tracking, JSON persistence, and Render Blueprint. |
+| Test | **Automated checks passed locally.** `node --test` passed 9 tests. `test/server.test.js` verifies owner setup, staff invitation and revocation, role checks, link rotation, aggregate feedback, and that visitor credentials cannot write. `test/app.test.js` verifies duration samples refine estimates and skip demo or unknown-type entries. Customer tests cover paused-service estimates. This is not a physical two-device test. |
+| Review | **Initial review complete.** Customer links remain bearer credentials and can be forwarded until rotated or expired. No audit log, account recovery, managed backup, or multi-admin conflict resolution exists. Local duration samples do not synchronize across staff browsers. Do not use sensitive records. |
 | Deploy | **Partial.** The existing GitHub Pages URL serves only static files and cannot run the shared API. `render.yaml` is ready for a same-origin Node deployment with durable disk, but it has not been provisioned. |
-| Automate | **Configured.** `.github/workflows/test.yml` runs `node --test` on pushes and pull requests. The latest local run passed all 7 tests; the hosted workflow will report after the changes are pushed. |
+| Automate | **Configured.** `.github/workflows/test.yml` runs `node --test` on pushes and pull requests. The latest local run passed all 9 tests; the hosted workflow will report after these changes are pushed. |
 
 ## Feedback still to collect
 
-No feedback from real desk staff or customers is recorded. Do not invent quotations or mark this stage done until interviews or observation happen. The [field test sheet](field-test.md) includes short prompts and a note format.
+The product now has anonymous customer wait-estimate ratings and staff workflow signals. No real feedback from desk staff or customers has been collected yet. These controls do not replace interviews or observation. Do not invent quotations or mark user validation done until a real session happens. The [field test sheet](field-test.md) includes short prompts and a note format.
 
 ## Demo recording
 
-No video has been recorded. Use the [demo script](demo-script.md) after the hosted backend is available, then add the recording URL and capture date here. The recording should show two different devices and must not include real customer information.
+No video has been recorded. Use the [demo script](demo-script.md) after the hosted backend is available, then add the recording URL and capture date here. The recording should show two different devices and must not include real customer information. A real recording cannot be claimed from automated tests.
 
 ## Models and tools
 

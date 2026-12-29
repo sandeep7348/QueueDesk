@@ -35,6 +35,12 @@
         </div>
       </section>
       <p class="customer-note"><span aria-hidden="true">◷</span> Estimates use typical visit times and can change. Please stay nearby and listen for your number.</p>
+      <section id="estimate-feedback" class="feedback-card" hidden aria-labelledby="feedback-title">
+        <h2 id="feedback-title">Was the wait estimate close?</h2>
+        <p>Your anonymous rating helps the team improve estimates. No name or comment is collected.</p>
+        <div class="feedback-actions"><button class="button button-outline" type="button" data-rating="close">Yes, close</button><button class="button button-outline" type="button" data-rating="off">No, it was off</button></div>
+        <p id="feedback-status" class="staff-message" role="status" aria-live="polite"></p>
+      </section>
       <footer class="customer-footer">QUEUE DESK <b>·</b> LIVE CUSTOMER VIEW</footer>
     </main>
     <script src="customer.js"></script>

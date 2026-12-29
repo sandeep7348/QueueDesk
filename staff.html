@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#f4f5f1">
+    <title>Staff access — QueueDesk</title>
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body class="customer-page">
+    <main class="staff-shell">
+      <header class="customer-topbar"><a class="brand" href="index.html"><span class="brand-mark" aria-hidden="true">q</span><span>queue<span class="brand-light">desk</span></span></a><a href="index.html">Front desk ↗</a></header>
+      <section class="customer-intro"><div class="eyebrow muted">TEAM ACCESS</div><h1>Staff sign-in</h1><p>Sign in to manage the shared queue. Owners can invite staff and revoke access.</p></section>
+      <p id="staff-message" class="staff-message" role="status" aria-live="polite">Checking account setup…</p>
+      <section id="signed-out" class="staff-card" hidden>
+        <form id="login-form" class="staff-form">
+          <h2>Sign in</h2>
+          <label for="login-email">Work email</label><input id="login-email" type="email" autocomplete="username" required>
+          <label for="login-password">Password</label><input id="login-password" type="password" autocomplete="current-password" required>
+          <button class="button button-dark" type="submit">Sign in</button>
+        </form>
+        <form id="setup-form" class="staff-form" hidden>
+          <h2>Create the owner account</h2><p>Enter the setup code supplied by the service operator. It is not saved by the browser.</p>
+          <label for="setup-secret">Setup code</label><input id="setup-secret" type="password" autocomplete="off" required>
+          <label for="setup-email">Owner email</label><input id="setup-email" type="email" autocomplete="username" required>
+          <label for="setup-password">Password (12+ characters)</label><input id="setup-password" type="password" minlength="12" autocomplete="new-password" required>
+          <button class="button button-dark" type="submit">Create owner account</button>
+        </form>
+        <form id="accept-form" class="staff-form" hidden>
+          <h2>Accept staff invitation</h2><p>Set a password for the invited account.</p>
+          <label for="accept-email">Invited email</label><input id="accept-email" type="email" autocomplete="username" required>
+          <label for="accept-password">Password (12+ characters)</label><input id="accept-password" type="password" minlength="12" autocomplete="new-password" required>
+          <button class="button button-dark" type="submit">Accept invitation</button>
+        </form>
+      </section>
+      <section id="signed-in" class="staff-card" hidden>
+        <div class="staff-heading"><div><div class="eyebrow muted">SIGNED IN</div><h2 id="staff-identity"></h2><p id="staff-role"></p></div><button id="sign-out" class="button button-outline" type="button">Sign out</button></div>
+        <div id="owner-tools" hidden>
+          <h2>Invite a staff member</h2><form id="invite-form" class="staff-inline"><label class="sr-only" for="invite-email">Staff email</label><input id="invite-email" type="email" placeholder="staff@example.com" required><button class="button button-dark" type="submit">Create invite</button></form>
+          <p id="invite-result" class="staff-message" hidden></p>
+          <h2>Access management</h2><div id="access-list" class="staff-list"></div>
+          <h2>Estimate feedback</h2><p id="feedback-summary">No estimate feedback has been received.</p>
+          <h2>Staff feedback summary</h2><p id="staff-feedback-summary">No staff feedback has been received.</p>
+        </div>
+        <section class="staff-feedback" aria-labelledby="staff-feedback-title"><h2 id="staff-feedback-title">How is the desk workflow?</h2><p>Send one anonymous signal to the owner. No comment or account identity is attached.</p><div class="feedback-actions"><button class="button button-outline" data-staff-rating="clear" type="button">Clear enough</button><button class="button button-outline" data-staff-rating="slow" type="button">Feels slow</button><button class="button button-outline" data-staff-rating="missing" type="button">Missing something</button></div><p id="staff-feedback-status" class="staff-message" role="status" aria-live="polite"></p></section>
+        <p id="staff-help" hidden>Ask the workspace owner to create or replace customer links and manage staff access.</p>
+        <a class="button button-accent" href="index.html">Open front desk</a>
+      </section>
+    </main>
+    <script src="staff.js"></script>
+  </body>
+</html>
