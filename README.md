@@ -39,7 +39,7 @@ This is a challenge prototype, not a medical or customer record system. Do not e
 
 ## Project stages
 
-Waits are estimates based on typical durations and do not account for appointments, breaks, staffing capacity, or changes in actual visit length. Before using it with a real desk, talk with staff and visitors about what they need, observe a normal busy period, validate the estimates with real service times, and review access and retention needs. Record real evidence and decisions in `docs/evidence-pack.md`; do not fill in feedback that has not been collected.
+Waits are estimates based on typical durations and do not account for appointments, breaks, staffing capacity, or changes in actual visit length. Before using it with a real desk, talk with staff and visitors about what they need, observe a normal busy period, validate the estimates with real service times, and review access and retention needs. See [the project plan](docs/plan.md), [design decisions](docs/design-decisions.md), and [evidence pack](docs/evidence-pack.md). Do not fill in feedback that has not been collected.
 
 ## Hosted deployment
 
