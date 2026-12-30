@@ -35,6 +35,7 @@ No video has been recorded. Use the [demo script](demo-script.md) with the live 
 
 ## Models and tools
 
+- See [Codex evidence log](codex-evidence.md) for the recorded model, stage-by-stage use, reproducible check, and evidence gaps.
 - Model: GPT-6 (Codex session used for this implementation). Reasoning effort was not exposed in the session UI.
 - Tools: repository file inspection and editing, Node.js built-in HTTP server, `node:test`, and browser verification of the static deployment.
 - Do not add a model or tool to this list unless it was used for this project work.
