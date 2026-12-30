@@ -6,6 +6,7 @@
 - Staff accounts use scrypt password hashes and HttpOnly same-site session cookies. Store the staff email needed for account management, but never store raw passwords, session tokens, invitation tokens, or setup secrets.
 - Staff and customer feedback must remain structured aggregate counts, with no free-text comments or customer identity.
 - Completed-duration samples stay in each front-desk browser and must exclude demo visits and entries whose visit type is unknown locally.
+- Wait-accuracy samples stay in each front-desk browser, compare arrival-time prediction with actual service start, and must exclude demo visits and entries without a local prediction.
 - Preserve the local-only mode when the backend is unavailable, and make sync errors visible to desk staff.
 - Use the same origin for the UI and API, enforce HTTPS when hosted, and do not deploy a shared backend to an ephemeral filesystem.
 - Make wait estimates transparent and label them as estimates.

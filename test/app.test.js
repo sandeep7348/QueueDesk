@@ -46,3 +46,25 @@ test('service estimate learns from three real completions and skips demo or unkn
   context.recordCompletedDuration({ type: 'General visit', status: 'serving', startedAt: now - 15 * 60000, metricTypeKnown: false });
   assert.equal(storage.get('queuedesk.service-metrics.v1'), before);
 });
+
+test('wait report compares the arrival estimate with actual start time and skips untracked entries', () => {
+  const { context, elements, storage } = loadApp();
+  context.addPerson('', 'General visit');
+  const addedQueue = JSON.parse(storage.get('queuedesk.v1'));
+  assert.equal(addedQueue.people[0].waitPredictionTracked, true);
+  assert.equal(addedQueue.people[0].predictedWaitMinutes, 0);
+
+  const now = Date.now();
+  context.recordWaitAccuracy({
+    type: 'General visit', arrivedAt: now - 10 * 60000,
+    predictedWaitMinutes: 6, waitPredictionTracked: true
+  });
+  context.render();
+  const report = JSON.parse(storage.get('queuedesk.wait-metrics.v1'));
+  assert.equal(report['General visit'][0].absoluteError, 4);
+  assert.match(elements.get('#wait-accuracy-foot').textContent, /Average wait error: 4 min across 1 served visits/);
+  const before = storage.get('queuedesk.wait-metrics.v1');
+  context.recordWaitAccuracy({ type: 'General visit', arrivedAt: now, predictedWaitMinutes: 0, waitPredictionTracked: true, demo: true });
+  context.recordWaitAccuracy({ type: 'General visit', arrivedAt: now, predictedWaitMinutes: 0, waitPredictionTracked: true, metricTypeKnown: false });
+  assert.equal(storage.get('queuedesk.wait-metrics.v1'), before);
+});

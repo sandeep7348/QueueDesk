@@ -18,6 +18,7 @@ Open `http://localhost:3000`. The server hosts the app and API on the same origi
 
 - Add someone with an optional first name or initials and a visit type.
 - Set a service-time estimate (1–180 minutes) for each visit type; after three real completed visits on that browser, the estimate is refined using the last 30 locally measured durations for that type. Demo visits and remote entries with unknown visit type are skipped. This learning is per browser, not shared between staff devices.
+- Review average absolute wait error by visit type. QueueDesk compares the wait predicted when a local arrival is added (or resumes) with the time staff actually start serving them. Only locally tracked, non-demo visits count; the last 30 samples stay in that browser.
 - Start a visit, mark it done, or remove a person from the line.
 - Pause a waiting or active visit and resume it at the end of the line.
 - Open an anonymous customer queue view in another tab. Local-only mode refreshes across tabs in the same browser.
@@ -31,7 +32,7 @@ Open `http://localhost:3000`. The server hosts the app and API on the same origi
 
 Customer names and visit-type labels stay in each front-desk browser and are not sent to the server. The JSON store contains anonymous queue state, staff email addresses, salted scrypt password hashes, hashed invitation and session tokens, and aggregate feedback counts. Staff sessions use HttpOnly, SameSite cookies; the owner supplies a one-time `QUEUEDESK_SETUP_SECRET` to bootstrap the first account. Owners invite staff and can revoke access, which ends that staff member's sessions. Only owners can rotate a customer link. The customer link reveals anonymous positions and estimates to anyone holding it and expires after 24 hours without a desk update. The server bounds payload sizes and queue lengths and only serves an explicit list of static files. Local completed-duration samples contain no customer names or comments and never leave that browser.
 
-This is a challenge prototype, not a medical or customer record system. Do not enter names, contact information, health information, or other sensitive details. The JSON store has no managed backup, audit log, account recovery, or multi-admin conflict resolution. Use HTTPS for hosted deployments. A persistent disk is needed for queue data to survive restarts; the included Render blueprint uses a paid web service and disk. Render's free web services cannot attach persistent disks and lose local files on restarts or spin-downs ([Render free service limits](https://render.com/docs/free), [persistent disks](https://render.com/docs/disks)).
+This is a challenge prototype, not a medical or customer record system. Do not enter names, contact information, health information, or other sensitive details. The JSON store has no managed backup, audit log, account recovery, or multi-admin conflict resolution. Use HTTPS for hosted deployments. The included Render Blueprint uses a free Node web service without persistent storage. It can sleep or restart and lose account and queue data; use it for demos only ([Render free service limits](https://render.com/docs/free)).
 
 ## Project stages
 

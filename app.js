@@ -1,6 +1,7 @@
 const STORAGE_KEY = 'queuedesk.v1';
 const REMOTE_KEY = 'queuedesk.remote.v1';
 const METRICS_KEY = 'queuedesk.service-metrics.v1';
+const WAIT_METRICS_KEY = 'queuedesk.wait-metrics.v1';
 const $ = (selector) => document.querySelector(selector);
 const form = $('#arrival-form');
 const queueList = $('#queue-list');
@@ -263,6 +264,18 @@ function recordCompletedDuration(person) {
   }
 }
 
+function recordWaitAccuracy(person) {
+  if (!person.waitPredictionTracked || person.demo || person.metricTypeKnown === false || !Number.isFinite(person.predictedWaitMinutes) || !Number.isFinite(person.arrivedAt)) return;
+  const actualMinutes = Math.max(0, Math.round((Date.now() - person.arrivedAt) / 60000));
+  const waitError = actualMinutes - person.predictedWaitMinutes;
+  let metrics = {};
+  try { metrics = JSON.parse(localStorage.getItem(WAIT_METRICS_KEY)) || {}; } catch { metrics = {}; }
+  const samples = Array.isArray(metrics[person.type]) ? metrics[person.type] : [];
+  samples.push({ absoluteError: Math.abs(waitError), signedError: waitError });
+  metrics[person.type] = samples.slice(-30);
+  localStorage.setItem(WAIT_METRICS_KEY, JSON.stringify(metrics));
+}
+
 async function revealSharingWhenServerIsAvailable() {
   try {
     const response = await fetch('/api/health', { cache: 'no-store' });
@@ -291,6 +304,14 @@ function render() {
   let samples = [];
   try { samples = JSON.parse(localStorage.getItem(METRICS_KEY))?.[selectedServiceType] || []; } catch { samples = []; }
   $('#service-time-foot').textContent = samples.length >= 3 ? `updated from ${samples.length} completed visits on this device (last 30)` : `${samples.length}/3 completed visits on this device before adjustment`;
+  let waitSamples = [];
+  try { waitSamples = JSON.parse(localStorage.getItem(WAIT_METRICS_KEY))?.[selectedServiceType] || []; } catch { waitSamples = []; }
+  if (waitSamples.length) {
+    const averageError = Math.round(waitSamples.reduce((sum, sample) => sum + Number(sample.absoluteError || 0), 0) / waitSamples.length);
+    $('#wait-accuracy-foot').textContent = `Average wait error: ${averageError} min across ${waitSamples.length} served visits`;
+  } else {
+    $('#wait-accuracy-foot').textContent = 'No measured waits for this type yet';
+  }
   emptyState.hidden = state.people.length > 0;
   const activeRows = activePeople.map((person, index) => {
     const isServing = person.status === 'serving';
@@ -326,7 +347,10 @@ function notify(message) {
 }
 
 function addPerson(name, type) {
-  state.people.push({ id: crypto.randomUUID(), name: name.trim().slice(0, 32), type, status: 'waiting', arrivedAt: Date.now() });
+  const person = { id: crypto.randomUUID(), name: name.trim().slice(0, 32), type, status: 'waiting', arrivedAt: Date.now() };
+  state.people.push(person);
+  person.predictedWaitMinutes = waitMinutesFor(person);
+  person.waitPredictionTracked = true;
   save();
   render();
   notify(`${name.trim() || 'Guest'} added to the line`);
@@ -393,6 +417,7 @@ queueList.addEventListener('click', (event) => {
   const person = state.people.find((entry) => entry.id === button.dataset.id);
   if (!person) return;
   if (button.dataset.action === 'start') {
+    recordWaitAccuracy(person);
     state.people.forEach((entry) => { if (entry.status === 'serving') entry.status = 'waiting'; });
     person.status = 'serving';
     person.startedAt = Date.now();
@@ -405,6 +430,8 @@ queueList.addEventListener('click', (event) => {
   } else if (button.dataset.action === 'resume') {
     person.status = 'waiting';
     person.arrivedAt = Date.now();
+    person.predictedWaitMinutes = waitMinutesFor(person);
+    person.waitPredictionTracked = true;
     notify(`${person.name || 'Guest'} rejoined at the end of the line`);
   } else if (button.dataset.action === 'done') {
     recordCompletedDuration(person);
