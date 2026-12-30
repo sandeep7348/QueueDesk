@@ -12,7 +12,7 @@ Project: QueueDesk — anonymous queue tracking for small front desks
 | Build | **Implemented in the worktree.** Dependency-free Node server, staff access page, feedback controls, local duration tracking, JSON persistence, and Render Blueprint. |
 | Test | **Automated checks passed locally.** `node --test` passed 9 tests. `test/server.test.js` verifies owner setup, staff invitation and revocation, role checks, link rotation, aggregate feedback, and that visitor credentials cannot write. `test/app.test.js` verifies duration samples refine estimates and skip demo or unknown-type entries. Customer tests cover paused-service estimates. This is not a physical two-device test. |
 | Review | **Initial review complete.** Customer links remain bearer credentials and can be forwarded until rotated or expired. No audit log, account recovery, managed backup, or multi-admin conflict resolution exists. Local duration samples do not synchronize across staff browsers. Do not use sensitive records. |
-| Deploy | **Prepared, not deployed.** `render.yaml` now targets Render's free Node service for a short demo. It has ephemeral storage, so data can disappear on restart or sleep; do not use this configuration for real queues. The live URL and two-device check are still outstanding. |
+| Deploy | **Live demo deployed.** [QueueDesk](https://queuedesk-6yzs.onrender.com) runs on Render's free Node service. The health endpoint returned `{"ok":true}`; owner setup and authenticated front-desk access worked, and a synthetic shared queue was created and cleared. A separate-device customer sync check is still outstanding. Free storage is ephemeral and may reset on restart or sleep, so this deployment is for demos only. |
 | Automate | **Configured.** `.github/workflows/test.yml` runs `node --test` on pushes and pull requests. The latest local run passed all 9 tests; the hosted workflow will report after these changes are pushed. |
 
 ## Feedback still to collect
@@ -21,7 +21,7 @@ The product now has anonymous customer wait-estimate ratings and staff workflow 
 
 ## Demo recording
 
-No video has been recorded. Use the [demo script](demo-script.md) after the hosted backend is available, then add the recording URL and capture date here. The recording should show two different devices and must not include real customer information. A real recording cannot be claimed from automated tests.
+No video has been recorded. Use the [demo script](demo-script.md) with the live backend, then add the recording URL and capture date here. The recording should show two different devices and must not include real customer information. A real recording cannot be claimed from automated tests.
 
 ## Models and tools
 
