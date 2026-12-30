@@ -10,6 +10,8 @@
 @media(max-width:900px){.welcome-row{align-items:flex-start;flex-direction:column;gap:15px}.welcome-actions{justify-content:flex-start}}
 @media(max-width:650px){.welcome-actions{width:100%;justify-content:flex-start}.welcome-actions .button{font-size:10px;padding:10px 11px}}
 /* Team access and anonymous estimate feedback */
+.footer-actions { display: flex; align-items: center; gap: 12px; }
+footer .report-button { border: 1px solid #e1e6df; border-radius: 8px; background: #fff; color: #48564c; padding: 8px 11px; font: 600 11px 'Segoe UI',sans-serif; letter-spacing: 0; }
 .staff-shell { width: min(860px, calc(100% - 36px)); margin: 0 auto; padding: 28px 0 64px; }
 .staff-card, .feedback-card, .staff-feedback { margin: 24px 0; padding: 28px; border: 1px solid var(--line, #dfe3db); border-radius: 18px; background: #fff; }
 .staff-form { display: grid; gap: 12px; margin: 0 0 28px; max-width: 520px; }
@@ -24,4 +26,4 @@
 .staff-message { min-height: 1.5em; color: #526057; overflow-wrap: anywhere; }
 .feedback-card { margin-top: 24px; }
 .feedback-actions { justify-content: flex-start; margin-top: 16px; }
-@media (max-width: 600px) { .staff-card, .feedback-card, .staff-feedback { padding: 20px; } .staff-heading, .staff-access-row { align-items: flex-start; flex-direction: column; } .staff-inline { align-items: stretch; flex-direction: column; } }
+@media (max-width: 600px) { footer { align-items: flex-start; flex-direction: column; justify-content: center; gap: 10px; height: auto; min-height: 80px; padding: 14px 0; } .footer-actions { align-self: stretch; justify-content: space-between; } .staff-card, .feedback-card, .staff-feedback { padding: 20px; } .staff-heading, .staff-access-row { align-items: flex-start; flex-direction: column; } .staff-inline { align-items: stretch; flex-direction: column; } }

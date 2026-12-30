@@ -68,3 +68,15 @@ test('wait report compares the arrival estimate with actual start time and skips
   context.recordWaitAccuracy({ type: 'General visit', arrivedAt: now, predictedWaitMinutes: 0, waitPredictionTracked: true, metricTypeKnown: false });
   assert.equal(storage.get('queuedesk.wait-metrics.v1'), before);
 });
+
+test('daily CSV summary exports only local counters and anonymous wait metrics', () => {
+  const { context } = loadApp();
+  context.addPerson('Private customer name', 'General visit');
+  const now = Date.now();
+  context.recordWaitAccuracy({ type: 'General visit', arrivedAt: now - 10 * 60000, predictedWaitMinutes: 6, waitPredictionTracked: true });
+  context.recordLocalServedVisit();
+  const lines = context.buildDailyReportCsv().split('\r\n');
+  assert.equal(lines[0], '"date","scope","arrivals","visits_served","visit_type","wait_samples","average_actual_wait_minutes","average_absolute_estimate_error_minutes"');
+  assert.match(lines[1], /"this browser","1","1","General visit","1","10","4"/);
+  assert.doesNotMatch(lines.join('\n'), /Private customer name|name/i);
+});

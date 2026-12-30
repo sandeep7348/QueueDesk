@@ -2,6 +2,7 @@ const STORAGE_KEY = 'queuedesk.v1';
 const REMOTE_KEY = 'queuedesk.remote.v1';
 const METRICS_KEY = 'queuedesk.service-metrics.v1';
 const WAIT_METRICS_KEY = 'queuedesk.wait-metrics.v1';
+const DAILY_REPORT_KEY = 'queuedesk.daily-report.v1';
 const $ = (selector) => document.querySelector(selector);
 const form = $('#arrival-form');
 const queueList = $('#queue-list');
@@ -271,9 +272,71 @@ function recordWaitAccuracy(person) {
   let metrics = {};
   try { metrics = JSON.parse(localStorage.getItem(WAIT_METRICS_KEY)) || {}; } catch { metrics = {}; }
   const samples = Array.isArray(metrics[person.type]) ? metrics[person.type] : [];
-  samples.push({ absoluteError: Math.abs(waitError), signedError: waitError });
+  samples.push({ date: todayKey(), actualMinutes, absoluteError: Math.abs(waitError), signedError: waitError });
   metrics[person.type] = samples.slice(-30);
   localStorage.setItem(WAIT_METRICS_KEY, JSON.stringify(metrics));
+}
+
+function loadDailyReport() {
+  try {
+    const report = JSON.parse(localStorage.getItem(DAILY_REPORT_KEY));
+    if (report?.date === todayKey()) {
+      return {
+        date: report.date,
+        arrivals: Math.max(0, Number(report.arrivals) || 0),
+        visitsServed: Math.max(0, Number(report.visitsServed) || 0)
+      };
+    }
+  } catch {}
+  return { date: todayKey(), arrivals: 0, visitsServed: 0 };
+}
+
+function saveDailyReport(report) {
+  localStorage.setItem(DAILY_REPORT_KEY, JSON.stringify(report));
+}
+
+function recordLocalArrival() {
+  const report = loadDailyReport();
+  report.arrivals += 1;
+  saveDailyReport(report);
+}
+
+function recordLocalServedVisit() {
+  const report = loadDailyReport();
+  report.visitsServed += 1;
+  saveDailyReport(report);
+}
+
+function csvCell(value) {
+  let text = String(value ?? '');
+  if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+  return `"${text.replace(/"/g, '""')}"`;
+}
+
+function buildDailyReportCsv() {
+  const report = loadDailyReport();
+  let metrics = {};
+  try { metrics = JSON.parse(localStorage.getItem(WAIT_METRICS_KEY)) || {}; } catch {}
+  const header = ['date', 'scope', 'arrivals', 'visits_served', 'visit_type', 'wait_samples', 'average_actual_wait_minutes', 'average_absolute_estimate_error_minutes'];
+  const rows = [header, ...Object.keys(DEFAULT_SERVICE_MINUTES).map((type) => {
+    const samples = (Array.isArray(metrics[type]) ? metrics[type] : []).filter((sample) => sample?.date === report.date && Number.isFinite(sample.actualMinutes) && Number.isFinite(sample.absoluteError));
+    const average = (key) => samples.length ? Math.round(samples.reduce((sum, sample) => sum + sample[key], 0) / samples.length) : '';
+    return [report.date, 'this browser', report.arrivals, report.visitsServed, type, samples.length, average('actualMinutes'), average('absoluteError')];
+  })];
+  return rows.map((row) => row.map(csvCell).join(',')).join('\r\n');
+}
+
+function downloadDailyReport() {
+  const blob = new Blob([buildDailyReportCsv()], { type: 'text/csv;charset=utf-8' });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement('a');
+  anchor.href = url;
+  anchor.download = `queuedesk-summary-${todayKey()}.csv`;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 0);
+  notify('Today’s local report downloaded');
 }
 
 async function revealSharingWhenServerIsAvailable() {
@@ -351,6 +414,7 @@ function addPerson(name, type) {
   state.people.push(person);
   person.predictedWaitMinutes = waitMinutesFor(person);
   person.waitPredictionTracked = true;
+  recordLocalArrival();
   save();
   render();
   notify(`${name.trim() || 'Guest'} added to the line`);
@@ -399,6 +463,7 @@ $('#copy-share').addEventListener('click', async () => {
 });
 $('#replace-share').addEventListener('click', replaceCustomerLink);
 $('#reset-demo-button').addEventListener('click', () => { clearShift(); });
+$('#download-report-button').addEventListener('click', downloadDailyReport);
 $('#clear-button').addEventListener('click', () => {
   if (typeof dialog.showModal === 'function') dialog.showModal();
   else if (window.confirm('Clear everyone from today’s queue?')) clearShift();
@@ -435,6 +500,7 @@ queueList.addEventListener('click', (event) => {
     notify(`${person.name || 'Guest'} rejoined at the end of the line`);
   } else if (button.dataset.action === 'done') {
     recordCompletedDuration(person);
+    if (!person.demo) recordLocalServedVisit();
     state.people = state.people.filter((entry) => entry.id !== person.id);
     state.served += 1;
     notify(`${person.name || 'Guest'} marked as served`);
