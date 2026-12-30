@@ -44,18 +44,20 @@ test('owner setup, staff invitations, cookie sessions, roles, and revocation wor
   const staffFeedback = await jsonRequest(baseUrl, '/api/staff/feedback', { method: 'POST', cookie: staffCookie, body: { rating: 'clear' } });
   assert.equal(staffFeedback.response.status, 200);
 
-  const created = await jsonRequest(baseUrl, '/api/queues', { method: 'POST', cookie: staffCookie, body: { state: { served: 1, people: [{ id: 'queue-1', name: 'Sensitive name must not persist', type: 'Private visit type', status: 'serving', duration: 12, startedAt: Date.now() }] } } });
+  const created = await jsonRequest(baseUrl, '/api/queues', { method: 'POST', cookie: staffCookie, body: { state: { open: false, served: 1, people: [{ id: 'queue-1', name: 'Sensitive name must not persist', type: 'Private visit type', status: 'serving', duration: 12, startedAt: Date.now() }] } } });
   assert.equal(created.response.status, 201);
   const { queueId, publicToken } = created.data;
   const customer = await jsonRequest(baseUrl, '/api/public', { headers: { Authorization: `Bearer ${publicToken}` } });
   assert.equal(customer.response.status, 200);
+  assert.equal(customer.data.open, false);
   assert.doesNotMatch(JSON.stringify(customer.data), /Sensitive name|Private visit type/);
   assert.equal(customer.data.people[0].id, 'queue-1');
   const visitorWrite = await jsonRequest(baseUrl, `/api/queues/${queueId}`, { method: 'PUT', headers: { Authorization: `Bearer ${publicToken}` }, body: { state: { served: 99, people: [] } } });
   assert.equal(visitorWrite.response.status, 401);
 
-  const changed = await jsonRequest(baseUrl, `/api/queues/${queueId}`, { method: 'PUT', cookie: staffCookie, body: { state: { served: 2, people: [{ id: 'queue-2', status: 'waiting', duration: 8, elapsedMs: 5000 }] } } });
+  const changed = await jsonRequest(baseUrl, `/api/queues/${queueId}`, { method: 'PUT', cookie: staffCookie, body: { state: { open: true, served: 2, people: [{ id: 'queue-2', status: 'waiting', duration: 8, elapsedMs: 5000 }] } } });
   assert.equal(changed.response.status, 200);
+  assert.equal((await jsonRequest(baseUrl, '/api/public', { headers: { Authorization: `Bearer ${publicToken}` } })).data.open, true);
   const publicFeedback = await jsonRequest(baseUrl, '/api/public/feedback', { method: 'POST', headers: { Authorization: `Bearer ${publicToken}` }, body: { rating: 'close' } });
   assert.equal(publicFeedback.response.status, 200);
   const manager = await jsonRequest(baseUrl, '/api/queues', { cookie: ownerCookie });
@@ -101,4 +103,6 @@ test('setup needs its secret, invalid inputs are rejected, and static serving is
   const invalidLogin = await jsonRequest(second.baseUrl, '/api/auth/setup', { method: 'POST', body: { email: 'owner@example.test', password: 'owner-password-123', setupSecret: 'test-only-setup-secret' } });
   const invalidQueue = await jsonRequest(second.baseUrl, '/api/queues', { method: 'POST', cookie: invalidLogin.cookie, body: { state: { served: 0, people: [{ id: 'x', status: 'waiting', duration: 999 }] } } });
   assert.equal(invalidQueue.response.status, 400);
+  const invalidOpen = await jsonRequest(second.baseUrl, '/api/queues', { method: 'POST', cookie: invalidLogin.cookie, body: { state: { open: 'false', served: 0, people: [] } } });
+  assert.equal(invalidOpen.response.status, 400);
 });

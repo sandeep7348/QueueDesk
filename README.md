@@ -17,6 +17,7 @@ Open `http://localhost:3000`. The server hosts the app and API on the same origi
 ## What it does
 
 - Add someone with an optional first name or initials and a visit type.
+- Close check-ins at the end of a shift while continuing to serve the existing line. The shared customer page shows that new arrivals are not being accepted.
 - Set a service-time estimate (1–180 minutes) for each visit type; after three real completed visits on that browser, the estimate is refined using the last 30 locally measured durations for that type. Demo visits and remote entries with unknown visit type are skipped. This learning is per browser, not shared between staff devices.
 - Review average absolute wait error by visit type. QueueDesk compares the wait predicted when a local arrival is added (or resumes) with the time staff actually start serving them. Only locally tracked, non-demo visits count; the last 30 samples stay in that browser.
 - Download a privacy-safe end-of-day CSV with this browser’s arrivals, completed visits, and average actual wait and estimate error by visit type. It contains no names and is not a cross-device total.

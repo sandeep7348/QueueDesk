@@ -14,7 +14,7 @@ function loadApp() {
     if (!elements.has(selector)) elements.set(selector, {
       value: selector === '#service-time-type' ? 'General visit' : '', textContent: '', innerHTML: '', hidden: false,
       disabled: false, dataset: {}, classList: { add() {}, remove() {} },
-      addEventListener() {}, showModal() {}, close() {}, select() {}
+      addEventListener() {}, setAttribute() {}, querySelector: () => element('#arrival-submit'), showModal() {}, close() {}, select() {}
     });
     return elements.get(selector);
   };
@@ -79,4 +79,21 @@ test('daily CSV summary exports only local counters and anonymous wait metrics',
   assert.equal(lines[0], '"date","scope","arrivals","visits_served","visit_type","wait_samples","average_actual_wait_minutes","average_absolute_estimate_error_minutes"');
   assert.match(lines[1], /"this browser","1","1","General visit","1","10","4"/);
   assert.doesNotMatch(lines.join('\n'), /Private customer name|name/i);
+});
+
+test('check-ins can close and reopen while the existing queue remains', () => {
+  const { context, elements, storage } = loadApp();
+  context.addPerson('', 'General visit');
+  const beforeClose = JSON.parse(storage.get('queuedesk.v1'));
+  assert.equal(beforeClose.people.length, 1);
+  context.toggleCheckIns();
+  assert.equal(elements.get('#checkin-toggle').textContent, 'Reopen check-ins');
+  assert.equal(elements.get('#arrival-submit').disabled, true);
+  context.addPerson('', 'Pickup');
+  assert.equal(JSON.parse(storage.get('queuedesk.v1')).people.length, 1);
+  context.toggleCheckIns();
+  assert.equal(elements.get('#checkin-toggle').textContent, 'Close check-ins');
+  assert.equal(elements.get('#arrival-submit').disabled, false);
+  context.addPerson('', 'Pickup');
+  assert.equal(JSON.parse(storage.get('queuedesk.v1')).people.length, 2);
 });

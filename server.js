@@ -63,6 +63,8 @@ function sanitizeState(input) {
   }
   const served = safePositiveInteger(input.served, 1_000_000);
   if (served === null) throw Object.assign(new Error('Served count is invalid.'), { statusCode: 400 });
+  const open = input.open === undefined ? true : input.open;
+  if (typeof open !== 'boolean') throw Object.assign(new Error('Check-in status is invalid.'), { statusCode: 400 });
 
   const ids = new Set();
   let servingCount = 0;
@@ -88,7 +90,7 @@ function sanitizeState(input) {
     return { id: person.id, status: person.status, duration, startedAt, elapsedMs };
   });
   if (servingCount > 1) throw Object.assign(new Error('Only one visit can be in service.'), { statusCode: 400 });
-  return { served, people };
+  return { open, served, people };
 }
 
 function sendJson(response, statusCode, value, headers = {}) {
@@ -135,7 +137,7 @@ function originIsSameSite(request) {
 }
 
 function publicState(record) {
-  return { served: record.state.served, people: record.state.people };
+  return { open: record.state.open !== false, served: record.state.served, people: record.state.people };
 }
 
 function managerState(record) {

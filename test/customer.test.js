@@ -10,7 +10,8 @@ const NOW = new Date('2026-12-29T12:00:00Z').getTime();
 function mountCustomerView(initialState, options = {}) {
   const selectors = [
     '#customer-list', '#customer-empty', '#customer-serving',
-    '#customer-ahead', '#customer-wait', '#customer-updated'
+    '#customer-ahead', '#customer-wait', '#customer-updated', '#customer-status',
+    '#customer-live-dot', '#customer-title', '#customer-note'
   ];
   const elements = Object.fromEntries(selectors.map((selector) => [selector, {
     textContent: '', innerHTML: '', hidden: false,
@@ -75,6 +76,17 @@ test('customer view shows an empty shift clearly', () => {
   assert.equal(view.elements['#customer-wait'].textContent, 'No wait');
   assert.equal(view.elements['#customer-empty'].hidden, false);
   assert.equal(view.elements['#customer-list'].hidden, true);
+});
+
+test('customer view clearly says when new check-ins are closed and preserves the line', () => {
+  const view = mountCustomerView({ open: false, people: [
+    { id: 'waiting-1', status: 'waiting', arrivedAt: NOW, duration: 8 }
+  ] });
+  assert.equal(view.elements['#customer-status'].textContent, 'CHECK-INS CLOSED');
+  assert.equal(view.elements['#customer-live-dot'].hidden, true);
+  assert.equal(view.elements['#customer-title'].textContent, 'Check-ins are closed for now.');
+  assert.match(view.elements['#customer-note'].textContent, /not taking new arrivals/);
+  assert.match(view.elements['#customer-list'].innerHTML, /Queue 01/);
 });
 
 test('customer wait estimate includes completed active time before a pause', () => {

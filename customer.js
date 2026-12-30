@@ -46,6 +46,14 @@ function renderCustomerState(state) {
     ...waiting.map((person, index) => ({ person, status: 'waiting', index }))
   ];
 
+  const checkInsOpen = state.open !== false;
+  customer$('#customer-status').textContent = checkInsOpen ? 'LIVE QUEUE' : 'CHECK-INS CLOSED';
+  customer$('#customer-live-dot').hidden = !checkInsOpen;
+  customer$('#customer-title').textContent = checkInsOpen ? 'The line is moving.' : 'Check-ins are closed for now.';
+  customer$('#customer-note').textContent = checkInsOpen
+    ? 'Estimates use typical visit times and can change. Please stay nearby and listen for your number.'
+    : 'The front desk is not taking new arrivals. Existing queue positions and estimates are shown below.';
+
   customer$('#customer-serving').textContent = serving ? 'In service' : 'No one yet';
   customer$('#customer-ahead').textContent = String(waiting.length);
   customer$('#customer-wait').textContent = serving
@@ -69,6 +77,9 @@ function renderCustomerState(state) {
 }
 
 function renderUnavailable(message) {
+  customer$('#customer-status').textContent = 'QUEUE UNAVAILABLE';
+  customer$('#customer-live-dot').hidden = true;
+  customer$('#customer-title').textContent = 'Queue not available';
   customer$('#customer-serving').textContent = 'Queue not available';
   customer$('#customer-ahead').textContent = '—';
   customer$('#customer-wait').textContent = '—';

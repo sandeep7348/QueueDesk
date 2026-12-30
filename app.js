@@ -29,7 +29,7 @@ function todayKey() {
 }
 
 function freshState() {
-  return { date: todayKey(), serviceMinutes: { ...DEFAULT_SERVICE_MINUTES }, served: 0, people: [] };
+  return { date: todayKey(), serviceMinutes: { ...DEFAULT_SERVICE_MINUTES }, open: true, served: 0, people: [] };
 }
 
 function loadState() {
@@ -44,6 +44,7 @@ function loadState() {
     return {
       date: todayKey(),
       serviceMinutes,
+      open: saved.open !== false,
       served: Math.max(0, Number(saved.served) || 0),
       people: saved.people.filter((person) => person && typeof person.id === 'string' && ['waiting', 'serving', 'paused'].includes(person.status)).map((person) => ({ ...person, elapsedMsBeforePause: Math.max(0, Number(person.elapsedMsBeforePause) || 0) }))
     };
@@ -112,6 +113,7 @@ function serializeRemoteState() {
     ...state.people.filter((person) => person.status === 'paused').sort((a, b) => a.arrivedAt - b.arrivedAt)
   ];
   return {
+    open: state.open !== false,
     served: state.served,
     people: ordered.map((person) => ({
       id: person.id,
@@ -127,6 +129,7 @@ function hydrateRemoteState(remoteState) {
   const previousPeople = new Map(state.people.map((person) => [person.id, person]));
   state = {
     ...state,
+    open: remoteState.open !== false,
     served: remoteState.served,
     feedback: remoteState.feedback || { close: 0, off: 0 },
     people: remoteState.people.map((person, index) => {
@@ -357,6 +360,11 @@ function render() {
     return a.arrivedAt - b.arrivedAt;
   });
   const pausedPeople = state.people.filter((person) => person.status === 'paused');
+  const checkInToggle = $('#checkin-toggle');
+  const checkInsOpen = state.open !== false;
+  checkInToggle.textContent = checkInsOpen ? 'Close check-ins' : 'Reopen check-ins';
+  checkInToggle.setAttribute('aria-pressed', String(!checkInsOpen));
+  form.querySelector('button[type="submit"]').disabled = !checkInsOpen;
   $('#waiting-count').textContent = waiting.length;
   $('#serving-count').textContent = serving ? '1' : '0';
   $('#serving-foot').textContent = serving ? `${serving.name || 'Guest'} · ${serving.type}` : 'ready when you are';
@@ -410,6 +418,10 @@ function notify(message) {
 }
 
 function addPerson(name, type) {
+  if (state.open === false) {
+    notify('Check-ins are closed. Reopen them before adding arrivals.');
+    return;
+  }
   const person = { id: crypto.randomUUID(), name: name.trim().slice(0, 32), type, status: 'waiting', arrivedAt: Date.now() };
   state.people.push(person);
   person.predictedWaitMinutes = waitMinutesFor(person);
@@ -424,6 +436,7 @@ function runDemo() {
   const now = Date.now();
   state = {
     date: todayKey(), serviceMinutes: { ...DEFAULT_SERVICE_MINUTES }, served: 3,
+    open: true,
     people: [
       { id: crypto.randomUUID(), name: 'Ari', type: 'Consultation', status: 'serving', arrivedAt: now - 2800000, startedAt: now - 7 * 60000, demo: true },
       { id: crypto.randomUUID(), name: 'Mina', type: 'Follow-up', status: 'waiting', arrivedAt: now - 16 * 60000, demo: true },
@@ -440,6 +453,13 @@ function clearShift() {
   notify('Queue cleared for a fresh shift');
 }
 
+function toggleCheckIns() {
+  state.open = state.open === false;
+  save();
+  render();
+  notify(state.open ? 'Check-ins reopened' : 'Check-ins closed; the existing line can continue');
+}
+
 $('#today-label').textContent = new Date().toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }).toUpperCase();
 form.addEventListener('submit', (event) => {
   event.preventDefault();
@@ -451,6 +471,7 @@ form.addEventListener('submit', (event) => {
 $('#empty-add-button').addEventListener('click', () => $('#person-name').focus());
 $('#demo-button').addEventListener('click', runDemo);
 $('#share-button').addEventListener('click', openShareDialog);
+$('#checkin-toggle').addEventListener('click', toggleCheckIns);
 $('#close-share').addEventListener('click', () => shareDialog.close());
 $('#copy-share').addEventListener('click', async () => {
   try {

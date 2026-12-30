@@ -14,5 +14,6 @@
 - Keep edits scoped to this project. Do not modify the neighboring ShopLedger project.
 - When changing queue calculations, verify empty, active-service, and multiple-waiting-person cases.
 - Paused people must stay visible, stay out of wait estimates, and rejoin at the end of the line when resumed.
+- Check-in open/closed state must sync with shared queues; closing blocks only new arrivals and never hides or cancels existing visits.
 - Update the README when run steps or data handling changes.
 - Test the API with independent clients and verify that visitor credentials cannot write queue state.
