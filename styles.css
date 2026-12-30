@@ -13,6 +13,7 @@
 .staff-shell { width: min(860px, calc(100% - 36px)); margin: 0 auto; padding: 28px 0 64px; }
 .staff-card, .feedback-card, .staff-feedback { margin: 24px 0; padding: 28px; border: 1px solid var(--line, #dfe3db); border-radius: 18px; background: #fff; }
 .staff-form { display: grid; gap: 12px; margin: 0 0 28px; max-width: 520px; }
+.staff-form[hidden], .staff-feedback[hidden] { display: none; }
 .staff-form h2, .staff-card h2, .feedback-card h2 { margin: 4px 0; }
 .staff-form input, .staff-inline input { min-height: 44px; padding: 10px 12px; border: 1px solid #cbd1c8; border-radius: 9px; font: inherit; }
 .staff-heading, .staff-inline, .staff-access-row, .feedback-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
