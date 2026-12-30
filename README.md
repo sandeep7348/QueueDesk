@@ -25,6 +25,7 @@ Open `http://localhost:3000`. The server hosts the app and API on the same origi
 - Pause a waiting or active visit and resume it at the end of the line.
 - Open an anonymous customer queue view in another tab. Local-only mode refreshes across tabs in the same browser.
 - Sign in with a staff account to sync an anonymous queue across devices. The customer page polls shared queue state every two seconds.
+- Open staff sessions refresh shared queue changes from other staff devices every two seconds. Local edits take priority while they are being saved; simultaneous edits from multiple staff remain last-write-wins.
 - Owners can create expiring staff invitations, revoke staff access, and rotate the customer link to invalidate the previous one.
 - Staff can submit an anonymous workflow signal; customers can say whether an estimate was close. The owner sees aggregate counts only.
 - Load a clearly labeled sample queue to explore the controls.

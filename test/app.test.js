@@ -97,3 +97,44 @@ test('check-ins can close and reopen while the existing queue remains', () => {
   context.addPerson('', 'Pickup');
   assert.equal(JSON.parse(storage.get('queuedesk.v1')).people.length, 2);
 });
+
+test('staff refreshes queue changes made on another device', async () => {
+  const { context, storage } = loadApp();
+  storage.set('queuedesk.remote.v1', JSON.stringify({ queueId: 'queue-1', publicToken: 'token' }));
+  let queueReads = 0;
+  context.fetch = async (url) => {
+    if (url === '/api/auth/session') return { ok: true, json: async () => ({ user: { id: 'staff-1' } }) };
+    queueReads += 1;
+    return { ok: true, json: async () => ({ queues: [{ queueId: 'queue-1', state: queueReads === 1
+      ? { open: true, served: 0, people: [] }
+      : { open: false, served: 2, people: [{ id: 'remote-person', status: 'waiting', duration: 9, startedAt: null, elapsedMs: 0 }] } }] }) };
+  };
+
+  await context.restoreRemoteState();
+  await context.syncRemoteQueue();
+  const saved = JSON.parse(storage.get('queuedesk.v1'));
+  assert.equal(saved.open, false);
+  assert.equal(saved.served, 2);
+  assert.equal(saved.people[0].id, 'remote-person');
+});
+
+test('staff refresh does not replace a local edit made while the request is in flight', async () => {
+  const { context, storage } = loadApp();
+  storage.set('queuedesk.remote.v1', JSON.stringify({ queueId: 'queue-1', publicToken: 'token' }));
+  context.fetch = async (url) => url === '/api/auth/session'
+    ? { ok: true, json: async () => ({ user: { id: 'staff-1' } }) }
+    : { ok: true, json: async () => ({ queues: [{ queueId: 'queue-1', state: { open: true, served: 0, people: [] } }] }) };
+  await context.restoreRemoteState();
+  let finishRead;
+  context.fetch = (url, options = {}) => {
+    if (url === '/api/queues' && !options.method) return new Promise((resolve) => { finishRead = resolve; });
+    return Promise.resolve({ ok: true, json: async () => ({}) });
+  };
+
+  const refresh = context.syncRemoteQueue();
+  context.addPerson('', 'General visit');
+  finishRead({ ok: true, json: async () => ({ queues: [{ queueId: 'queue-1', state: { open: false, served: 0, people: [] } }] }) });
+  await refresh;
+  assert.equal(JSON.parse(storage.get('queuedesk.v1')).open, true);
+  assert.equal(JSON.parse(storage.get('queuedesk.v1')).people[0].id, 'test-id');
+});

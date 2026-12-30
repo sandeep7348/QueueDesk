@@ -13,6 +13,9 @@ const dialog = $('#clear-dialog');
 const shareDialog = $('#share-dialog');
 let toastTimer;
 let remoteSaveChain = Promise.resolve();
+let remoteWritesPending = 0;
+let remoteReadPending = false;
+let localStateVersion = 0;
 let remoteErrorShown = false;
 let currentStaff = null;
 const DEFAULT_SERVICE_MINUTES = {
@@ -61,6 +64,7 @@ function clampMinutes(value) {
 }
 
 function save() {
+  localStateVersion += 1;
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   const config = readRemoteConfig();
   if (config) queueRemoteSave(config);
@@ -141,7 +145,7 @@ function hydrateRemoteState(remoteState) {
         type: previous?.type || 'General visit',
         metricTypeKnown: Boolean(previous),
         status: person.status,
-        arrivedAt: Date.now() + index,
+        arrivedAt: previous?.arrivedAt ?? Date.now() + index,
         startedAt: person.status === 'serving' ? person.startedAt : undefined,
         elapsedMsBeforePause: person.elapsedMs || 0,
         estimateMinutes: person.duration
@@ -154,6 +158,7 @@ function hydrateRemoteState(remoteState) {
 
 function queueRemoteSave(config) {
   const snapshot = serializeRemoteState();
+  remoteWritesPending += 1;
   remoteSaveChain = remoteSaveChain.then(async () => {
     const response = await fetch(`/api/queues/${encodeURIComponent(config.queueId)}`, {
       method: 'PUT',
@@ -165,7 +170,35 @@ function queueRemoteSave(config) {
   }).catch(() => {
     if (!remoteErrorShown) notify('Online sync failed. Check the connection before relying on the shared queue.');
     remoteErrorShown = true;
+  }).finally(() => {
+    remoteWritesPending = Math.max(0, remoteWritesPending - 1);
   });
+}
+
+async function syncRemoteQueue() {
+  const config = readRemoteConfig();
+  if (!currentStaff || !config || remoteReadPending || remoteWritesPending) return;
+  remoteReadPending = true;
+  const startingVersion = localStateVersion;
+  try {
+    const response = await fetch('/api/queues', { credentials: 'same-origin', cache: 'no-store' });
+    if (!response.ok) throw new Error(`Server returned ${response.status}`);
+    const result = await response.json();
+    const queue = result.queues.find((entry) => entry.queueId === config.queueId);
+    if (!queue || startingVersion !== localStateVersion || remoteWritesPending) return;
+    const remoteSnapshot = {
+      open: queue.state.open !== false,
+      served: queue.state.served,
+      people: queue.state.people
+    };
+    if (JSON.stringify(remoteSnapshot) !== JSON.stringify(serializeRemoteState())) hydrateRemoteState(queue.state);
+    remoteErrorShown = false;
+  } catch {
+    if (!remoteErrorShown) notify('Could not refresh the shared queue. Check the connection before relying on another device’s updates.');
+    remoteErrorShown = true;
+  } finally {
+    remoteReadPending = false;
+  }
 }
 
 async function restoreRemoteState() {
@@ -534,5 +567,6 @@ queueList.addEventListener('click', (event) => {
 
 render();
 restoreRemoteState();
+setInterval(syncRemoteQueue, 2000);
 revealSharingWhenServerIsAvailable();
 setInterval(render, 30000);
